@@ -10,5 +10,6 @@ func InitOpenness(router *gin.RouterGroup) {
 	api := api_v1.ApiGroupApp.ApiOpen.Openness
 	{
 		router.POST("proIsExpired", api.ProIsExpired)
+		router.GET("subRoute/icon", api.SubRouteIcon)
 	}
 }

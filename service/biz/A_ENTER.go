@@ -10,4 +10,6 @@ var (
 	Version       = VersionStruct{}
 	Captcha       = CaptchaType{}
 	File          = FileType{}
+	SubRoute      = SubRouteType{}
+	DockerMarket  = DockerMarketType{}
 )

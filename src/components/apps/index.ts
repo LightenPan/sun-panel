@@ -6,6 +6,8 @@ import UserInfo from './UserInfo/index.vue'
 import Users from './Users/index.vue'
 import ProAuth from './ProAuth/index.vue'
 import GlobalSetting from './GlobalSetting/index.vue'
+import SubRoute from './SubRoute/index.vue'
+import DockerMarket from './DockerMarket/index.vue'
 
 export {
   About,
@@ -16,4 +18,6 @@ export {
   Users,
   ProAuth,
   GlobalSetting,
+  SubRoute,
+  DockerMarket,
 }

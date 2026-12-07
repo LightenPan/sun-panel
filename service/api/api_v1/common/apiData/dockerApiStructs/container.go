@@ -18,15 +18,16 @@ type ContainerPort struct {
 }
 
 type ContainerInfo struct {
-	ID         string          `json:"id"`
-	Name       string          `json:"name"`
-	Image      string          `json:"image"`
-	ImageID    string          `json:"imageID,omitempty"`
-	Command    string          `json:"command,omitempty"`
-	CreateTime string          `json:"createTime"`
-	Ports      []ContainerPort `json:"ports"`
-	State      string          `json:"state"`
-	Status     string          `json:"status"`
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	Image       string          `json:"image"`
+	ImageID     string          `json:"imageID,omitempty"`
+	Command     string          `json:"command,omitempty"`
+	NetworkMode string          `json:"networkMode,omitempty"`
+	CreateTime  string          `json:"createTime"`
+	Ports       []ContainerPort `json:"ports"`
+	State       string          `json:"state"`
+	Status      string          `json:"status"`
 }
 type ContainerInfoResp struct {
 	ContainerInfo

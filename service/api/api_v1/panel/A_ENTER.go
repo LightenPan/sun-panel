@@ -7,4 +7,5 @@ type ApiPanel struct {
 	ItemIconGroup    ItemIconGroup
 	ProAuthApi       ProAuthApi
 	GlobalSettingApi GlobalSettingApi
+	SubRouteApi      SubRouteApi
 }

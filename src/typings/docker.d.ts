@@ -24,6 +24,7 @@ declare namespace Docker.Container {
         image: string;
         imageID?: string;
         command?: string;
+        networkMode?: string;
         createTime: string;
         ports: Port[];
         state: string;

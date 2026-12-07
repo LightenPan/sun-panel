@@ -57,6 +57,9 @@ func InitRouters() {
 }
 
 func InitRouter(router *gin.Engine) *gin.Engine {
+	// 子域名模式：按 Host 匹配并在进入普通路由前转发
+	router.Use(subdomainProxyMiddleware)
+
 	rootRouter := router.Group("/")
 	routerGroup := rootRouter.Group("api")
 
@@ -69,6 +72,9 @@ func InitRouter(router *gin.Engine) *gin.Engine {
 	// 开放API
 	openApi.Init(rootRouter)
 
+	// 子路由反向代理（需在web静态路由绑定之前注册）
+	router.Any("/app/*subPath", subRouteProxyHandler)
+
 	// WEB文件服务
 	{
 		webPath := global.Config.GetValueStringOrDefault("base", "web_path")
@@ -77,6 +83,7 @@ func InitRouter(router *gin.Engine) *gin.Engine {
 		skipDirs := map[string]bool{
 			"custom":  true,
 			"uploads": true,
+			"app":     true,
 		}
 
 		// 要跳过的文件列表

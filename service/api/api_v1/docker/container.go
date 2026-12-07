@@ -45,13 +45,15 @@ func (a *Container) GetList(c *gin.Context) {
 		for _, v := range list {
 			resp = append(resp, dockerApiStructs.ContainerInfoResp{
 				ContainerInfo: dockerApiStructs.ContainerInfo{
-					ID:         v.ID,
-					Name:       v.Names[0][1:],
-					Image:      v.Image,
-					State:      v.State,
-					Status:     v.Status,
-					CreateTime: time.Unix(v.Created, 0).Format(cmn.TimeFormatMode1),
-					Ports:      a.respPorts(v.Ports),
+					ID:          v.ID,
+					Name:        v.Names[0][1:],
+					Image:       v.Image,
+					Command:     v.Command,
+					NetworkMode: v.HostConfig.NetworkMode,
+					State:       v.State,
+					Status:      v.Status,
+					CreateTime:  time.Unix(v.Created, 0).Format(cmn.TimeFormatMode1),
+					Ports:       a.respPorts(v.Ports),
 				},
 			})
 		}
@@ -227,13 +229,15 @@ func (a *Container) GetContainerIDByName(c *gin.Context) {
 
 	apiReturn.SuccessData(c, dockerApiStructs.ContainerInfoResp{
 		ContainerInfo: dockerApiStructs.ContainerInfo{
-			ID:         info.ID,
-			Name:       info.Names[0][1:],
-			Image:      info.Image,
-			State:      info.State,
-			Status:     info.Status,
-			CreateTime: time.Unix(info.Created, 0).Format(cmn.TimeFormatMode1),
-			Ports:      a.respPorts(info.Ports),
+			ID:          info.ID,
+			Name:        info.Names[0][1:],
+			Image:       info.Image,
+			Command:     info.Command,
+			NetworkMode: info.HostConfig.NetworkMode,
+			State:       info.State,
+			Status:      info.Status,
+			CreateTime:  time.Unix(info.Created, 0).Format(cmn.TimeFormatMode1),
+			Ports:       a.respPorts(info.Ports),
 		},
 	})
 }

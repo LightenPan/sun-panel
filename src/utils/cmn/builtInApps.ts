@@ -49,6 +49,12 @@ export const systemApps: SystemApp[] = [
     roles: [1],
   },
   {
+    name: t('apps.dockerMarket.appName'),
+    componentName: 'DockerMarket',
+    icon: 'tabler-brand-docker',
+    roles: [1],
+  },
+  {
     name: t('apps.uploadsFileManager.appName'),
     componentName: 'UploadFileManager',
     icon: 'tabler:file-upload',
@@ -65,6 +71,12 @@ export const systemApps: SystemApp[] = [
     componentName: 'OpenApi',
     icon: 'tabler:api',
     iconSrc: OpenAPISvg,
+  },
+  {
+    name: t('apps.subRoute.appName'),
+    componentName: 'SubRoute',
+    icon: 'tabler-api', // 复用现有本地 SVG
+    roles: [1],
   },
 
   {

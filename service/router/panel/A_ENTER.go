@@ -9,4 +9,5 @@ func Init(routerGroup *gin.RouterGroup) {
 	InitItemIconGroup(routerGroup)
 	InitProAuthRouter(routerGroup)
 	InitGetSiteStting(routerGroup)
+	InitSubRoute(routerGroup)
 }
