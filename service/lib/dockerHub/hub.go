@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -156,6 +157,9 @@ var (
 	detailSemaphore = make(chan struct{}, detailConcurrency)
 
 	httpClient = &http.Client{Timeout: requestTimeout}
+
+	markdownImagePattern = regexp.MustCompile(`!\[([^\]]*)\]\((https?://[^)\s]+)`)
+	htmlImagePattern     = regexp.MustCompile(`(?i)<img[^>]+src=["'](https?://[^"']+)["']`)
 )
 
 // ---------------------------------------------------------------------------
@@ -271,6 +275,43 @@ func searchItemToInfo(item SearchItem) RepositoryInfo {
 	}
 }
 
+func extractLogoURL(description string) string {
+	type imageCandidate struct {
+		alt string
+		url string
+	}
+
+	candidates := make([]imageCandidate, 0)
+	for _, match := range markdownImagePattern.FindAllStringSubmatch(description, -1) {
+		candidates = append(candidates, imageCandidate{alt: match[1], url: match[2]})
+	}
+	for _, match := range htmlImagePattern.FindAllStringSubmatch(description, -1) {
+		candidates = append(candidates, imageCandidate{url: match[1]})
+	}
+	if len(candidates) == 0 {
+		return ""
+	}
+
+	for _, candidate := range candidates {
+		alt := strings.ToLower(candidate.alt)
+		imageURL := strings.ToLower(candidate.url)
+		if strings.Contains(alt, "logo") || strings.Contains(imageURL, "logo") {
+			return candidate.url
+		}
+	}
+
+	for _, candidate := range candidates {
+		imageURL := strings.ToLower(candidate.url)
+		if strings.Contains(imageURL, "shields.io") ||
+			strings.Contains(imageURL, "badge") ||
+			strings.Contains(imageURL, "badgen.net") {
+			continue
+		}
+		return candidate.url
+	}
+	return ""
+}
+
 func repositoryToInfo(repo string, detail Repository, fallback *SearchItem) RepositoryInfo {
 	info := RepositoryInfo{
 		Repo:            repo,
@@ -293,6 +334,58 @@ func repositoryToInfo(repo string, detail Repository, fallback *SearchItem) Repo
 		info.Official = info.Official || fallback.IsOfficial
 	}
 	return info
+}
+
+func enrichRepositoryInfos(list []RepositoryInfo) []RepositoryInfo {
+	if len(list) == 0 {
+		return list
+	}
+
+	limit := len(list)
+	if limit > categoryDetailLimit {
+		limit = categoryDetailLimit
+	}
+	details := make([]*Repository, limit)
+
+	var wg sync.WaitGroup
+	for i := 0; i < limit; i++ {
+		wg.Add(1)
+		go func(index int) {
+			defer wg.Done()
+			detailSemaphore <- struct{}{}
+			defer func() { <-detailSemaphore }()
+
+			detail, err := GetRepository(list[index].Repo)
+			if err == nil {
+				details[index] = &detail
+			}
+		}(i)
+	}
+	wg.Wait()
+
+	enriched := make([]RepositoryInfo, len(list))
+	copy(enriched, list)
+	for i := 0; i < limit; i++ {
+		if details[i] == nil {
+			continue
+		}
+		fallback := SearchItem{
+			RepoName:         list[i].Repo,
+			ShortDescription: list[i].Description,
+			StarCount:        list[i].Stars,
+			PullCount:        list[i].Pulls,
+			IsOfficial:       list[i].Official,
+		}
+		info := repositoryToInfo(list[i].Repo, *details[i], &fallback)
+		if info.LogoURL == "" {
+			info.LogoURL = list[i].LogoURL
+		}
+		if len(info.Categories) == 0 {
+			info.Categories = cloneCategories(list[i].Categories)
+		}
+		enriched[i] = info
+	}
+	return enriched
 }
 
 // ---------------------------------------------------------------------------
@@ -393,41 +486,13 @@ func SearchByCategory(categorySlug, query string, page, pageSize int) (SearchPag
 		return SearchPage{}, err
 	}
 
-	limit := len(resp.List)
-	if limit > categoryDetailLimit {
-		limit = categoryDetailLimit
-	}
-
-	details := make([]*Repository, limit)
-	var wg sync.WaitGroup
-	for i := 0; i < limit; i++ {
-		wg.Add(1)
-		go func(index int) {
-			defer wg.Done()
-			detailSemaphore <- struct{}{}
-			defer func() { <-detailSemaphore }()
-
-			detail, err := GetRepository(resp.List[index].Repo)
-			if err == nil {
-				details[index] = &detail
-			}
-		}(i)
-	}
-	wg.Wait()
-
-	matched := make([]RepositoryInfo, 0, limit)
-	for i := 0; i < limit; i++ {
-		if details[i] == nil || !hasCategory(details[i].Categories, categorySlug) {
+	enriched := enrichRepositoryInfos(resp.List)
+	matched := make([]RepositoryInfo, 0, len(enriched))
+	for _, item := range enriched {
+		if !hasCategory(item.Categories, categorySlug) {
 			continue
 		}
-		fallback := SearchItem{
-			RepoName:         resp.List[i].Repo,
-			ShortDescription: resp.List[i].Description,
-			StarCount:        resp.List[i].Stars,
-			PullCount:        resp.List[i].Pulls,
-			IsOfficial:       resp.List[i].Official,
-		}
-		matched = append(matched, repositoryToInfo(resp.List[i].Repo, *details[i], &fallback))
+		matched = append(matched, item)
 	}
 
 	if len(matched) == 0 {
@@ -473,6 +538,9 @@ func GetRepository(repo string) (Repository, error) {
 	}
 	if detail.Categories == nil {
 		detail.Categories = []Category{}
+	}
+	if detail.LogoURL == "" {
+		detail.LogoURL = extractLogoURL(detail.FullDescription)
 	}
 
 	repositoryCache.set(fullRepo, detail, repositoryCacheTTL)

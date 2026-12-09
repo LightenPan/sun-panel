@@ -10,6 +10,8 @@ import (
 func InitMarket(router *gin.RouterGroup) {
 	apiDocker := api_v1.ApiGroupApp.ApiDocker
 
+	router.GET("/docker/market/logo", apiDocker.Market.Logo)
+
 	// Docker market is only available to administrators.
 	r := router.Group("", middleware.LoginInterceptor, middleware.AdminInterceptor)
 	{

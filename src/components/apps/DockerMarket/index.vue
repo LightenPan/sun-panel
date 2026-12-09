@@ -2,8 +2,8 @@
 import type { DataTableColumns, MenuOption } from 'naive-ui'
 import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
-  NAlert, NAvatar, NButton, NCard, NCheckbox, NDataTable, NDivider, NEllipsis,
-  NEmpty, NFlex, NForm, NFormItem, NInput, NInputNumber, NMenu, NModal, NProgress, NSelect,
+  NAlert, NAvatar, NButton, NCard, NCheckbox, NDataTable, NDivider, NDrawer, NDrawerContent,
+  NEllipsis, NEmpty, NFlex, NForm, NFormItem, NInput, NInputNumber, NMenu, NModal, NProgress, NSelect,
   NSpin, NTabPane, NTabs, NTag, useDialog, useMessage,
 } from 'naive-ui'
 import moment from 'moment'
@@ -43,6 +43,15 @@ const marketCount = ref(0)
 const marketLoading = ref(false)
 const marketError = ref('')
 let marketRequestSeq = 0
+let marketEnrichSeq = 0
+const marketDetailCache = new Map<string, DockerMarket.Detail>()
+
+const appDetailVisible = ref(false)
+const appDetailApp = ref<DockerMarket.SearchItem | null>(null)
+const appDetail = ref<DockerMarket.Detail | null>(null)
+const appDetailLoading = ref(false)
+const appDetailError = ref('')
+let appDetailRequestSeq = 0
 
 const installVisible = ref(false)
 const installApp = ref<DockerMarket.SearchItem | null>(null)
@@ -126,6 +135,14 @@ const protocolOptions: Array<{ label: string; value: DockerMarket.Protocol }> = 
 const installTitle = computed(() => t('dockerMarket.installTitle', {
   name: installApp.value?.name || '',
 }))
+const dockerHubURL = computed(() => {
+  const app = appDetailApp.value
+  if (!app)
+    return ''
+  return app.repo.includes('/')
+    ? `https://hub.docker.com/r/${app.repo}`
+    : `https://hub.docker.com/_/${app.repo}`
+})
 
 function formatCount(value: number): string {
   if (!value)
@@ -137,6 +154,43 @@ function formatCount(value: number): string {
   if (value >= 1e3)
     return `${(value / 1e3).toFixed(1)}K`
   return String(value)
+}
+
+const simpleIconAliases: Record<string, string> = {
+  alpine: 'alpinelinux',
+  httpd: 'apache',
+  mongo: 'mongodb',
+  node: 'nodedotjs',
+  postgres: 'postgresql',
+}
+
+const logoProxyHosts = new Set([
+  'raw.githubusercontent.com',
+  'cdn.simpleicons.org',
+  'djeqr6to3dedg.cloudfront.net',
+])
+
+function proxiedLogoURL(imageURL: string): string {
+  try {
+    const parsed = new URL(imageURL)
+    if (logoProxyHosts.has(parsed.hostname)) {
+      const apiBase = import.meta.env.VITE_GLOB_API_URL || '/api'
+      return `${apiBase}/docker/market/logo?url=${encodeURIComponent(imageURL)}`
+    }
+  }
+  catch {
+    return imageURL
+  }
+  return imageURL
+}
+
+function marketIconSrc(app?: DockerMarket.SearchItem | null): string {
+  if (!app)
+    return ''
+  if (app.logoUrl)
+    return proxiedLogoURL(app.logoUrl)
+  const slug = app.name.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return proxiedLogoURL(`https://cdn.simpleicons.org/${simpleIconAliases[slug] || slug}`)
 }
 
 function clampProgress(value: number | undefined): number {
@@ -228,6 +282,7 @@ async function loadMarket(reset: boolean) {
     marketPage.value = data.page || page
     marketHasMore.value = !!data.hasMore
     marketCount.value = data.count || 0
+    enrichMarketItems(list)
   }
   catch (error) {
     if (requestSeq !== marketRequestSeq)
@@ -242,6 +297,49 @@ async function loadMarket(reset: boolean) {
   }
 }
 
+async function enrichMarketItems(items: DockerMarket.SearchItem[]) {
+  const queue = items.filter(item => !item.logoUrl || !item.categories?.length)
+  if (!queue.length)
+    return
+
+  const enrichSeq = ++marketEnrichSeq
+  let cursor = 0
+  const worker = async () => {
+    while (cursor < queue.length) {
+      if (enrichSeq !== marketEnrichSeq)
+        return
+      const item = queue[cursor++]
+      let appDetail = marketDetailCache.get(item.repo)
+      if (!appDetail) {
+        try {
+          const { data } = await getMarketDetail<DockerMarket.Detail>(item.repo)
+          appDetail = data
+          marketDetailCache.set(item.repo, data)
+        }
+        catch {
+          continue
+        }
+      }
+      if (enrichSeq !== marketEnrichSeq)
+        return
+      const target = marketList.value.find(app => app.repo === item.repo)
+      if (!target)
+        continue
+      target.logoUrl = appDetail.logoUrl || target.logoUrl
+      if (appDetail.categories?.length)
+        target.categories = appDetail.categories
+      if (appDetail.stars)
+        target.stars = appDetail.stars
+      if (appDetail.pulls)
+        target.pulls = appDetail.pulls
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(4, queue.length) }, () => worker()),
+  )
+}
+
 function loadMore() {
   if (!marketLoading.value && marketHasMore.value)
     loadMarket(false)
@@ -249,6 +347,61 @@ function loadMore() {
 
 function refreshMarket() {
   loadMarket(true)
+}
+
+async function loadAppDetail(app: DockerMarket.SearchItem) {
+  const cached = marketDetailCache.get(app.repo)
+  if (cached) {
+    appDetail.value = cached
+    appDetailLoading.value = false
+    appDetailError.value = ''
+    return
+  }
+
+  const requestSeq = ++appDetailRequestSeq
+  appDetailLoading.value = true
+  appDetailError.value = ''
+  appDetail.value = null
+  try {
+    const { data } = await getMarketDetail<DockerMarket.Detail>(app.repo)
+    if (requestSeq !== appDetailRequestSeq)
+      return
+    appDetail.value = data
+    marketDetailCache.set(app.repo, data)
+  }
+  catch (error) {
+    if (requestSeq !== appDetailRequestSeq)
+      return
+    appDetailError.value = errorText(t('dockerMarket.detailLoadFail'), error)
+  }
+  finally {
+    if (requestSeq === appDetailRequestSeq)
+      appDetailLoading.value = false
+  }
+}
+
+function openAppDetail(app: DockerMarket.SearchItem) {
+  appDetailApp.value = app
+  appDetailVisible.value = true
+  loadAppDetail(app)
+}
+
+function retryAppDetail() {
+  if (appDetailApp.value)
+    loadAppDetail(appDetailApp.value)
+}
+
+function installFromDetail() {
+  if (!appDetailApp.value)
+    return
+  const app = appDetailApp.value
+  appDetailVisible.value = false
+  openInstall(app)
+}
+
+function openDockerHub() {
+  if (dockerHubURL.value)
+    window.open(dockerHubURL.value, '_blank', 'noopener')
 }
 
 function handleSearch() {
@@ -320,6 +473,16 @@ async function loadDetail() {
   if (!installApp.value)
     return
 
+  const cached = marketDetailCache.get(installApp.value.repo)
+  if (cached) {
+    detail.value = cached
+    detailError.value = ''
+    detailLoading.value = false
+    const tags = cached.tags || []
+    selectedTag.value = tags.includes('latest') ? 'latest' : (tags[0] || 'latest')
+    return
+  }
+
   const requestSeq = ++detailRequestSeq
   detailLoading.value = true
   detailError.value = ''
@@ -328,6 +491,7 @@ async function loadDetail() {
     if (requestSeq !== detailRequestSeq)
       return
     detail.value = data
+    marketDetailCache.set(installApp.value.repo, data)
     const tags = data.tags || []
     selectedTag.value = tags.includes('latest') ? 'latest' : (tags[0] || 'latest')
   }
@@ -855,6 +1019,11 @@ watch(installVisible, (visible) => {
   }
 })
 
+watch(appDetailVisible, (visible) => {
+  if (!visible)
+    appDetailRequestSeq++
+})
+
 onMounted(() => {
   loadCategories()
   loadMarket(true)
@@ -940,10 +1109,22 @@ onUnmounted(() => {
                 </NAlert>
 
                 <div class="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-                  <NCard v-for="app in marketList" :key="app.repo" size="small" hoverable>
+                  <NCard
+                    v-for="app in marketList"
+                    :key="app.repo"
+                    size="small"
+                    hoverable
+                    class="cursor-pointer"
+                    @click="openAppDetail(app)"
+                  >
                     <div class="flex items-start gap-2">
-                      <NAvatar round :size="36" :src="app.logoUrl" class="shrink-0">
-                        {{ app.name.slice(0, 1).toUpperCase() }}
+                      <NAvatar round :size="36" :src="marketIconSrc(app)" class="shrink-0">
+                        <template #placeholder>
+                          {{ app.name.slice(0, 1).toUpperCase() }}
+                        </template>
+                        <template #fallback>
+                          {{ app.name.slice(0, 1).toUpperCase() }}
+                        </template>
                       </NAvatar>
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-2">
@@ -969,7 +1150,7 @@ onUnmounted(() => {
                     <template #footer>
                       <NFlex justify="space-between" align="center">
                         <span class="truncate text-xs text-gray-400" :title="app.repo">{{ app.repo }}</span>
-                        <NButton type="primary" size="small" @click="openInstall(app)">
+                        <NButton type="primary" size="small" @click.stop="openInstall(app)">
                           {{ $t('dockerMarket.install') }}
                         </NButton>
                       </NFlex>
@@ -1022,6 +1203,115 @@ onUnmounted(() => {
       </NTabs>
     </NCard>
 
+    <NDrawer
+      v-model:show="appDetailVisible"
+      width="min(760px, 96vw)"
+      placement="right"
+    >
+      <NDrawerContent
+        :title="appDetailApp?.name || $t('dockerMarket.detail')"
+        closable
+        body-content-style="height: 100%; display: flex; flex-direction: column;"
+      >
+        <div class="min-h-0 flex-1 overflow-auto pr-1">
+          <div v-if="appDetailLoading" class="flex items-center justify-center gap-2 py-16">
+            <NSpin size="small" />
+            <span class="text-sm text-gray-500">{{ $t('dockerMarket.loading') }}</span>
+          </div>
+
+          <div v-else-if="appDetailError" class="py-8">
+            <NAlert type="error" :bordered="false">
+              {{ appDetailError }}
+            </NAlert>
+            <NFlex justify="center" class="mt-3">
+              <NButton size="small" @click="retryAppDetail">
+                {{ $t('dockerMarket.retry') }}
+              </NButton>
+            </NFlex>
+          </div>
+
+          <template v-else>
+            <div class="flex items-start gap-4">
+              <NAvatar
+                round
+                :size="64"
+                :src="appDetail?.logoUrl ? proxiedLogoURL(appDetail.logoUrl) : marketIconSrc(appDetailApp)"
+                class="shrink-0"
+              >
+                <template #placeholder>
+                  {{ (appDetailApp?.name || '?').slice(0, 1).toUpperCase() }}
+                </template>
+                <template #fallback>
+                  {{ (appDetailApp?.name || '?').slice(0, 1).toUpperCase() }}
+                </template>
+              </NAvatar>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-lg font-bold">{{ appDetailApp?.name }}</span>
+                  <NTag
+                    v-if="appDetail?.official || appDetailApp?.official"
+                    type="success"
+                    size="small"
+                    :bordered="false"
+                  >
+                    {{ $t('dockerMarket.official') }}
+                  </NTag>
+                  <span class="text-xs text-gray-400">{{ appDetailApp?.repo }}</span>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-4 text-xs text-gray-500">
+                  <span>{{ $t('dockerMarket.stars') }}: {{ formatCount(appDetail?.stars ?? appDetailApp?.stars ?? 0) }}</span>
+                  <span>{{ $t('dockerMarket.pulls') }}: {{ formatCount(appDetail?.pulls ?? appDetailApp?.pulls ?? 0) }}</span>
+                </div>
+                <div v-if="appDetail?.categories?.length" class="mt-2 flex flex-wrap gap-1">
+                  <NTag
+                    v-for="category in appDetail.categories"
+                    :key="category.slug"
+                    size="tiny"
+                    :bordered="false"
+                  >
+                    {{ category.name }}
+                  </NTag>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 rounded-xl border border-slate-200 p-3 text-sm dark:border-zinc-700">
+              {{ appDetail?.description || appDetailApp?.description || '-' }}
+            </div>
+
+            <div v-if="appDetail?.tags?.length" class="mt-4">
+              <div class="mb-2 text-sm font-bold">
+                {{ $t('dockerMarket.tags') }}
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <NTag v-for="tag in appDetail.tags" :key="tag" size="small" type="info">
+                  {{ tag }}
+                </NTag>
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <div class="mb-2 text-sm font-bold">
+                {{ $t('dockerMarket.fullDescription') }}
+              </div>
+              <pre class="whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600 dark:bg-zinc-900 dark:text-slate-300">{{ appDetail?.fullDescription || appDetail?.description || '-' }}</pre>
+            </div>
+          </template>
+        </div>
+
+        <template #footer>
+          <NFlex justify="space-between" align="center">
+            <NButton size="small" quaternary :disabled="!dockerHubURL" @click="openDockerHub">
+              {{ $t('dockerMarket.viewOnHub') }}
+            </NButton>
+            <NButton type="primary" size="small" @click="installFromDetail">
+              {{ $t('dockerMarket.install') }}
+            </NButton>
+          </NFlex>
+        </template>
+      </NDrawerContent>
+    </NDrawer>
+
     <NModal
       v-model:show="installVisible"
       preset="card"
@@ -1056,8 +1346,13 @@ onUnmounted(() => {
 
         <template v-else>
           <div class="mt-3 flex items-start gap-2">
-            <NAvatar round :size="40" :src="detail?.logoUrl || installApp?.logoUrl" class="shrink-0">
-              {{ (detail?.repo || installApp?.name || '?').slice(0, 1).toUpperCase() }}
+            <NAvatar round :size="40" :src="detail?.logoUrl ? proxiedLogoURL(detail.logoUrl) : marketIconSrc(installApp)" class="shrink-0">
+              <template #placeholder>
+                {{ (detail?.repo || installApp?.name || '?').slice(0, 1).toUpperCase() }}
+              </template>
+              <template #fallback>
+                {{ (detail?.repo || installApp?.name || '?').slice(0, 1).toUpperCase() }}
+              </template>
             </NAvatar>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">

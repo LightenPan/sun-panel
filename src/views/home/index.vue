@@ -13,7 +13,7 @@ import { getSiteStting } from '@/api/openness'
 import { defaultSetting } from '@/store/modules/app/helper'
 
 import { useAccountManagerStore, useAppStore, useAuthStore, usePanelState } from '@/store'
-import { PanelCardType, PanelPanelConfigStyleEnum, PanelStateNetworkModeEnum } from '@/enums'
+import { PanelCardType, PanelPanelConfigStyleEnum } from '@/enums'
 import { VisitMode } from '@/enums/auth'
 import { t } from '@/locales'
 
@@ -142,15 +142,6 @@ async function updateItemIconGroupByNet(itemIconGroupIndex: number, itemIconGrou
 
 function handleEditSuccess(item: Panel.ItemInfo) {
   getList()
-}
-
-function handleChangeNetwork(mode: PanelStateNetworkModeEnum) {
-  panelState.setNetworkMode(mode)
-  if (mode === PanelStateNetworkModeEnum.lan)
-    ms.success(t('panelHome.changeToLanModelSuccess'))
-
-  else
-    ms.success(t('panelHome.changeToWanModelSuccess'))
 }
 
 // 删除项目
@@ -444,7 +435,7 @@ function toggleEditPanel(item: Panel.ItemInfo | null, groupId?: number) {
                 >
                   <ItemCards
                     :sort-status="itemGroup.sortStatus || false"
-                    :class="itemGroup.sortStatus ? 'cursor-move' : (item.url !== '' || item.lanUrl !== '' ? 'cursor-pointer' : '')"
+                    :class="itemGroup.sortStatus ? 'cursor-move' : (item.url !== '' ? 'cursor-pointer' : '')"
                     :card-info="item"
                     :icon-text-color="itemGroup.cardStyle.textColor"
                     :icon-text-info-hide-description="itemGroup.cardStyle.textInfoHideDescription || false"
@@ -488,7 +479,7 @@ function toggleEditPanel(item: Panel.ItemInfo | null, groupId?: number) {
                 >
                   <ItemCards
                     :sort-status="itemGroup.sortStatus || false"
-                    :class="itemGroup.sortStatus ? 'cursor-move' : (item.url !== '' || item.lanUrl !== '' ? 'cursor-pointer' : '')"
+                    :class="itemGroup.sortStatus ? 'cursor-move' : (item.url !== '' ? 'cursor-pointer' : '')"
                     :card-info="item"
                     :icon-text-color="itemGroup.cardStyle.textColor"
                     :icon-text-info-hide-description="itemGroup.cardStyle.textInfoHideDescription || false"
@@ -525,24 +516,6 @@ function toggleEditPanel(item: Panel.ItemInfo | null, groupId?: number) {
     <div
       class="fixed-element bg-[#2a2a2a6b] rounded-lg shadow-[0_0_10px_2px_rgba(0,0,0,0.2)] p-[2px] flex backdrop-blur-[2px]"
     >
-      <div
-        v-if="panelState.networkMode === PanelStateNetworkModeEnum.lan && panelState.panelConfig.netModeChangeButtonShow"
-        class="float-btn flex items-center justify-center"
-        :title="t('panelHome.changeToWanModel')"
-        @click="handleChangeNetwork(PanelStateNetworkModeEnum.wan)"
-      >
-        <SvgIcon class="text-white font-xl float-btn-icon" icon="material-symbols:lan-outline-rounded" />
-      </div>
-
-      <div
-        v-if="panelState.networkMode === PanelStateNetworkModeEnum.wan && panelState.panelConfig.netModeChangeButtonShow"
-        class="float-btn flex items-center justify-center"
-        :title="t('panelHome.changeToLanModel')"
-        @click="handleChangeNetwork(PanelStateNetworkModeEnum.lan)"
-      >
-        <SvgIcon class="text-white font-xl float-btn-icon" icon="mdi:wan" />
-      </div>
-
       <!-- 账号管理器切换 -->
       <template
         v-if="accountManagerStore.accounts.length > 1 && authStore.visitMode === VisitMode.VISIT_MODE_LOGIN"

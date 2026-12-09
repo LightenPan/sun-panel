@@ -5,7 +5,7 @@ import {
   NButton, NCard, NColorPicker, NFlex, NGrid,
   NGridItem, NInput, NInputGroup,
   NInputNumber, NPopconfirm,
-  NSelect, NSlider, NSwitch, NTag, NUpload,
+  NSelect, NSlider, NSwitch, NUpload,
   NUploadDragger,
   useDialog, useMessage,
 } from 'naive-ui'
@@ -104,17 +104,6 @@ function resetPanelConfig() {
       uploadCloud()
     },
   })
-}
-
-// 开启自动识别网络将隐藏手动切换按钮
-function handleNetModeChangeAutoChange(value: boolean) {
-  panelState.panelConfig.netModeChangeButtonShow = !value
-}
-
-function handleNetModeChangeAutoMaxPingMsChange(value: number) {
-  if (value < 100) {
-    panelState.panelConfig.netModeChangeAutoMaxPingMs = 100
-  }
 }
 </script>
 
@@ -302,50 +291,6 @@ function handleNetModeChangeAutoMaxPingMsChange(value: number) {
         <div class="w-[200px] ml-[5px]">
           <NSelect v-model:value="panelState.panelConfig.iconStyle" size="small" :options="iconTypeOptions" />
         </div>
-      </div>
-    </NCard>
-
-    <NCard style="border-radius:10px" class="mt-[10px]" size="small">
-      <template #header>
-        <div class="text-slate-500 font-bold">
-          {{ $t('apps.baseSettings.netModeChangeButtonShow') }}
-        </div>
-      </template>
-
-      <!-- <div class="flex items-center mt-[5px]">
-        <span class="mr-[10px]">{{ $t('common.auto') }}</span>
-        <STip :content="t('apps.baseSettings.autoNetModeLinkOnOpen')" class="mr-2" />
-        <NSwitch v-model:value="panelState.panelConfig.netModeChangeAuto" />
-      </div> -->
-
-      <div class="flex items-center mt-[5px]">
-        <span class="mr-[10px]">{{ $t('apps.baseSettings.netModeChangeAuto') }}</span>
-        <NSwitch v-model:value="panelState.panelConfig.netModeChangeAuto" @update:value="handleNetModeChangeAutoChange" />
-
-        <span class="ml-2">
-          <STip>
-            <div class=" max-w-[500px]">
-              <NTag type="warning" size="small">BETA</NTag>
-              {{ t('apps.baseSettings.netModeChangeAutoTip') }}
-            </div>
-          </STip>
-        </span>
-      </div>
-
-      <div v-if="panelState.panelConfig.netModeChangeAuto" class="flex items-center mt-[5px]">
-        <span class="mr-[10px]">{{ `${$t('apps.baseSettings.netModeChangeAutoMaxPingMs')} (ms)` }}</span>
-        <NInputNumber
-          v-model:value="panelState.panelConfig.netModeChangeAutoMaxPingMs"
-          :step="100" size="small"
-          :max="2000" :min="100"
-          :style="{ width: '100px' }" placeholder="200"
-          @update:value="handleNetModeChangeAutoMaxPingMsChange"
-        />
-      </div>
-
-      <div class="flex items-center mt-[5px]">
-        <span class="mr-[10px]">{{ $t('common.show') }}</span>
-        <NSwitch v-model:value="panelState.panelConfig.netModeChangeButtonShow" :disabled="panelState.panelConfig.netModeChangeAuto" size="small" />
       </div>
     </NCard>
 

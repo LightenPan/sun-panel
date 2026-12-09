@@ -3,11 +3,9 @@ import { nextTick, ref } from 'vue'
 import { NDropdown } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import StandardIcon from './common/StandardIcon.vue'
-import { getItemUrl } from './common'
 import type { PanelPanelConfigStyleEnum } from '@/enums'
 import { t } from '@/locales'
-import { PanelStateNetworkModeEnum } from '@/enums'
-import { useAuthStore, usePanelState } from '@/store'
+import { useAuthStore } from '@/store'
 import { IframeLayer } from '@/components/common'
 
 import { VisitMode } from '@/enums/auth'
@@ -25,7 +23,6 @@ const emit = defineEmits<{
   (e: 'delete'): void
   (e: 'edit'): void
 }>()
-const panelState = usePanelState()
 const authStore = useAuthStore()
 // const dialog = useDialog()
 
@@ -77,15 +74,13 @@ function openPage(openMethod: number, url: string, title?: string) {
 // }
 
 // 点击项目
-async function handleItemClick() {
+function handleItemClick() {
   if (props.sortStatus) {
     emit('edit')
     return
   }
 
-  const jumpUrl = await getItemUrl(props.itemInfo, panelState.panelConfig.netModeChangeAutoMaxPingMs)
-
-  openPage(props.itemInfo.openMethod, jumpUrl, props.itemInfo?.title)
+  openPage(props.itemInfo.openMethod, props.itemInfo.url, props.itemInfo?.title)
 }
 
 // 右键
@@ -104,43 +99,19 @@ function handleContextMenu(event: MouseEvent) {
   })
 }
 
-async function handleMousedowClick(event: MouseEvent) {
+function handleMousedowClick(event: MouseEvent) {
   // 鼠标中间键点击
   if (event.button === 1 && !props.sortStatus) {
     event.preventDefault()
-    window.open(await getItemUrl(props.itemInfo, panelState.panelConfig.netModeChangeAutoMaxPingMs))
+    window.open(props.itemInfo.url)
   }
 }
 
-// // 获取项目地址，识别当前内外网环境返回地址，废弃-采用 import { getItemUrl } from './common' 2024年12月1日记录
-// function getItemUrl() {
-//   let jumpUrl = ''
-//   if (props.itemInfo)
-//     jumpUrl = (panelState.networkMode === PanelStateNetworkModeEnum.lan ? props.itemInfo.lanUrl : props.itemInfo.url) as string
-
-//   if (props.itemInfo?.lanUrl === '')
-//     jumpUrl = props.itemInfo.url
-
-//   return jumpUrl
-// }
-
 function handleRightMenuSelect(key: string | number) {
   dropdownShow.value = false
-  // console.log(currentRightSelectItem, key)
-  let jumpUrl = panelState.networkMode === PanelStateNetworkModeEnum.lan ? props.itemInfo?.lanUrl : props.itemInfo?.url
-  if (props.itemInfo?.lanUrl === '')
-    jumpUrl = props.itemInfo.url
   switch (key) {
     case 'newWindows':
-      window.open(jumpUrl)
-      break
-    case 'openWanUrl':
-      if (props.itemInfo)
-        openPage(props.itemInfo?.openMethod, props.itemInfo?.url, props.itemInfo?.title)
-      break
-    case 'openLanUrl':
-      if (props.itemInfo && props.itemInfo.lanUrl)
-        openPage(props.itemInfo?.openMethod, props.itemInfo.lanUrl, props.itemInfo?.title)
+      window.open(props.itemInfo.url)
       break
     case 'edit':
       // 这里有个奇怪的问题，如果不使用{...}的方式 父组件的值会同步修改 标记一下
@@ -162,20 +133,6 @@ function getDropdownMenuOptions() {
     },
 
   ]
-
-  if (props.itemInfo?.lanUrl && panelState.networkMode === PanelStateNetworkModeEnum.wan) {
-    dropdownMenuOptions.push({
-      label: t('panelHome.openLanUrl'),
-      key: 'openLanUrl',
-    })
-  }
-
-  if (props.itemInfo?.lanUrl && panelState.networkMode === PanelStateNetworkModeEnum.lan) {
-    dropdownMenuOptions.push({
-      label: t('panelHome.openWanUrl'),
-      key: 'openWanUrl',
-    })
-  }
 
   if (authStore.visitMode === VisitMode.VISIT_MODE_LOGIN) {
     dropdownMenuOptions.push(

@@ -48,6 +48,7 @@ func normalizeSubdomainRequestHost(host string) string {
 
 func newSubdomainProxy(route *biz.SubRouteInfo, target *url.URL) *httputil.ReverseProxy {
 	proxy := httputil.NewSingleHostReverseProxy(target)
+	proxy.Transport = newSubRouteTransport(target)
 	defaultDirector := proxy.Director
 
 	// 支持 SSE / 流式响应
@@ -73,6 +74,7 @@ func newSubdomainProxy(route *biz.SubRouteInfo, target *url.URL) *httputil.Rever
 		if req.Header.Get("X-Forwarded-Proto") == "" {
 			req.Header.Set("X-Forwarded-Proto", originalProto)
 		}
+		mergeSubRouteQuery(req, target)
 
 		// 与路径模式一致：本机目标省略 X-Forwarded-For，避免本地网关
 		// 将请求识别为外部代理请求而强制 API key 认证。

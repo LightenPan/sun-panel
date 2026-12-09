@@ -20,7 +20,6 @@ declare namespace Panel {
         title: string
         url: string
         sort?: number
-        lanUrl?: string
         description?: string
         openMethod: number
         itemIconGroupId?: number
@@ -52,7 +51,6 @@ declare namespace Panel {
     interface State {
         rightSiderCollapsed: boolean
         leftSiderCollapsed: boolean
-        networkMode: PanelStateNetworkModeEnum | null
         panelConfig: panelConfig
         itemGroupCardCacheData:ItemGroupCardCacheData[]
     }
@@ -86,9 +84,6 @@ declare namespace Panel {
         systemMonitorShow?: boolean
         systemMonitorShowTitle?: boolean
         systemMonitorPublicVisitModeShow?: boolean
-        netModeChangeButtonShow?: boolean
-        netModeChangeAuto?: boolean
-        netModeChangeAutoMaxPingMs?: number
     }
 
     interface userConfig {

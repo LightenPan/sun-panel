@@ -9,6 +9,7 @@ import { downloadFavicon, getSiteFaviconList } from '@/api/panel/itemIcon'
 import { t } from '@/locales'
 import { RoundCardModal } from '@/components/common'
 import { apiRespErrMsg } from '@/utils/cmn/apiMessage'
+import { buildSubRouteIconUrl } from '@/utils/cmn/subRoute'
 
 const props = defineProps<{
   url?: string
@@ -45,7 +46,30 @@ const modelIconInfo = computed({
 })
 
 const getIconLoading = ref(false)
+
+function subRouteIconUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url, window.location.origin)
+    if (parsed.origin !== window.location.origin)
+      return null
+    const match = parsed.pathname.match(/^\/app\/([a-z0-9][a-z0-9_-]*)(?:\/|$)/)
+    return match ? buildSubRouteIconUrl(match[1]) : null
+  }
+  catch {
+    return null
+  }
+}
+
 async function getIconByUrl(url: string) {
+  const subRouteIcon = subRouteIconUrl(url)
+  if (subRouteIcon) {
+    modelIconInfo.value = {
+      itemType: 2,
+      src: subRouteIcon,
+    }
+    return
+  }
+
   getIconLoading.value = true
   await getSiteFaviconList < Common.ListResponse<string[]>>(url).then(({ data }) => {
     // 当有多个图标的时候，弹出选择框，让用户选择

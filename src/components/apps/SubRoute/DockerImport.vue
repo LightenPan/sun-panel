@@ -124,7 +124,7 @@ function isValidTarget(target: string): boolean {
     return false
   try {
     const url = new URL(target)
-    return ['http:', 'https:'].includes(url.protocol) && !!url.hostname && !url.search && !url.hash
+    return ['http:', 'https:'].includes(url.protocol) && !!url.hostname && !url.hash
   }
   catch {
     return false
@@ -163,14 +163,17 @@ function initManualTargets() {
 }
 
 function canImportRow(row: Docker.Container.Info): boolean {
-  return importablePorts(row).length > 0 || isValidTarget(manualTargetOf(row))
+  return isValidTarget(targetOf(row))
 }
 
 function targetOf(row: Docker.Container.Info): string {
+  const manualTarget = manualTargetOf(row)
+  if (manualTarget)
+    return manualTarget
   const port = chosenPort(row)
   if (port)
     return `http://${targetHost(port)}:${port.publicPort}`
-  return manualTargetOf(row)
+  return ''
 }
 
 function slugify(name: string): string {
@@ -297,7 +300,21 @@ function renderPortTarget(row: Docker.Container.Info): VNodeChild {
       },
     }),
     h('div', { class: 'mt-1 break-all text-xs' }, targetOf(row)),
+    h(NInput, {
+      value: manualTargets.value[row.id] || '',
+      size: 'tiny',
+      placeholder: t('subRoute.dockerFullTargetPlaceholder'),
+      style: { width: '220px', marginTop: '4px' },
+      onUpdateValue: (value: string) => {
+        manualTargets.value[row.id] = value
+      },
+    }),
   ]
+
+  const manualTarget = manualTargetOf(row)
+  if (manualTarget && !isValidTarget(manualTarget)) {
+    children.push(h('div', { class: 'mt-1 text-xs text-red-500' }, t('subRoute.dockerManualTargetInvalid')))
+  }
 
   if (isAlreadyImported(row)) {
     children.push(h(NTag, {
@@ -503,7 +520,6 @@ function handleImport() {
       },
       title: row.name.slice(0, 50),
       url: `/app/${importedRoutes[index].path}/`,
-      lanUrl: '',
       description: row.image || '',
       openMethod: PanelItemOpenMethodEnum.newTab,
       cardType: PanelCardType.Normal,

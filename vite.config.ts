@@ -61,6 +61,7 @@ export default defineConfig((env) => {
         '/api': {
           target: viteEnv.VITE_APP_API_BASE_URL,
           changeOrigin: true, // 允许跨域
+          ws: true,
           rewrite: path => path.replace('/api/', '/api/'),
         },
         '/uploads': {

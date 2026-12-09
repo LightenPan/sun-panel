@@ -8,6 +8,7 @@ import ProAuth from './ProAuth/index.vue'
 import GlobalSetting from './GlobalSetting/index.vue'
 import SubRoute from './SubRoute/index.vue'
 import DockerMarket from './DockerMarket/index.vue'
+import Docker from './Docker/index.vue'
 
 export {
   About,
@@ -20,4 +21,5 @@ export {
   GlobalSetting,
   SubRoute,
   DockerMarket,
+  Docker,
 }

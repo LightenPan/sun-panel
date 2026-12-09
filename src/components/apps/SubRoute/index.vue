@@ -317,7 +317,7 @@ const rules: FormRules = {
         return new Error(t('subRoute.targetRequired'))
       try {
         const url = new URL(target)
-        if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.search || url.hash)
+        if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.hash)
           return new Error(t('subRoute.targetInvalid'))
       }
       catch {

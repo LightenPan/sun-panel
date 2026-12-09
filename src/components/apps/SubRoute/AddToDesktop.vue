@@ -166,7 +166,6 @@ async function handleAdd() {
     },
     title: title.value.trim().slice(0, 50),
     url: routeUrl.value,
-    lanUrl: '',
     description: props.route.target,
     openMethod: PanelItemOpenMethodEnum.newTab,
     cardType: PanelCardType.Normal,

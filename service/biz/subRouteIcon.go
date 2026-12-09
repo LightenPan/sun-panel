@@ -1,10 +1,12 @@
 package biz
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -114,7 +116,7 @@ func fetchSubRouteIcon(target string) ([]byte, string, error) {
 }
 
 func discoverSubRouteFavicon(target string) string {
-	client := &http.Client{Timeout: 8 * time.Second}
+	client := newSubRouteIconClient(target, 8*time.Second)
 	req, err := http.NewRequest(http.MethodGet, target, nil)
 	if err != nil {
 		return ""
@@ -190,7 +192,7 @@ func containsString(list []string, value string) bool {
 }
 
 func downloadSubRouteIcon(iconURL string) ([]byte, string, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := newSubRouteIconClient(iconURL, 10*time.Second)
 	req, err := http.NewRequest(http.MethodGet, iconURL, nil)
 	if err != nil {
 		return nil, "", err
@@ -225,6 +227,37 @@ func downloadSubRouteIcon(iconURL string) ([]byte, string, error) {
 		return nil, "", errors.New("favicon is not an image")
 	}
 	return body, contentType, nil
+}
+
+// 本机 HTTPS 服务常用自签名证书；仅对 loopback 目标跳过证书校验，
+// 与子路由代理的行为保持一致。
+func newSubRouteIconClient(target string, timeout time.Duration) *http.Client {
+	client := &http.Client{Timeout: timeout}
+	u, err := url.Parse(target)
+	if err != nil || u.Scheme != "https" || !isLoopbackHost(u.Hostname()) {
+		return client
+	}
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return client
+	}
+	transport := base.Clone()
+	if transport.TLSClientConfig == nil {
+		transport.TLSClientConfig = &tls.Config{}
+	} else {
+		transport.TLSClientConfig = transport.TLSClientConfig.Clone()
+	}
+	transport.TLSClientConfig.InsecureSkipVerify = true
+	client.Transport = transport
+	return client
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // SyncIcons 将当前用户匹配子路由的桌面卡片图标更新为稳定的子路由图标地址。

@@ -61,7 +61,7 @@ SUB_ROUTES = "sub_routes"
 - `id`：string，UUID；保存时为空则由后端生成。
 - `name`：显示名称，1-50 字符，必填。
 - `path`：小写 slug，1-32 字符，正则 `^[a-z0-9][a-z0-9_-]*$`，全局唯一。
-- `target`：绝对 `http://` 或 `https://` URL，必须有 host；不允许 query / fragment；允许带 base path。
+- `target`：绝对 `http://` 或 `https://` URL，必须有 host；允许 query（例如 `?token=...`）和 base path；不允许 fragment。
 - `stripPrefix`：转发时是否去掉 `/app/{path}` 前缀。
 - `enabled`：是否启用。
 - `sort`：排序，升序。
@@ -139,6 +139,7 @@ router.Any("/app/*subPath", subRouteProxyHandler)
   - 目标收到 `target.Path + /...`（去掉 `/app/{slug}`）。
   - 仅适用于目标应用所有资源都使用相对路径的情况；绝对路径资源会 404。
 - 保留 query string。
+- target 自带的 query（如 `?token=...`）会合并到每个转发请求，请求自身的 query 优先。
 - 保留原始 method / body / headers。
 - 设置：
   - `req.Host = target.Host`

@@ -125,45 +125,6 @@ watch(
       </div>
     </NFormItem>
 
-    <NFormItem path="lanUrl">
-      <template #label>
-        <span class="font-bold">
-          {{ $t('iconItem.lanUrl') }}
-        </span>
-      </template>
-      <div class="w-full">
-        <UrlAddressInput v-model:url="model.lanUrl" v-model:icon-info="model.icon" :placeholder="$t('iconItem.lanUrlInputPlaceholder')" />
-      </div>
-    </NFormItem>
-
-    <!-- <NFormItem path="url" :label="$t('iconItem.defaultUrl')">
-      <div class="w-full">
-        <NInputGroup>
-          <NInput v-model:value="model.url" type="text" :maxlength="1000" placeholder="http(s)://" />
-          <NButton :disabled="!model.url" :loading="getIconLoading[0]" @click="getIconByUrl(model.url, 0)">
-            {{ $t('iconItem.getIcon') }}
-          </NButton>
-        </NInputGroup>
-        <span v-if="!verifyUrlHttp(model.url)" class="text-xs text-orange-400">
-          {{ t("iconItem.urlNoHttpStartWarn") }}
-        </span>
-      </div>
-    </NFormItem>
-
-    <NFormItem path="lanUrl" :label="$t('iconItem.lanUrl')">
-      <div class="w-full">
-        <NInputGroup>
-          <NInput v-model:value="model.lanUrl" type="text" :maxlength="1000" :placeholder="$t('iconItem.lanUrlInputPlaceholder')" />
-          <NButton :disabled="!model.lanUrl" :loading="getIconLoading[1]" @click="getIconByUrl(model.lanUrl || '', 1)">
-            {{ $t('iconItem.getIcon') }}
-          </NButton>
-        </NInputGroup>
-        <span v-if="!verifyUrlHttp(model.lanUrl || '')" class="text-xs text-orange-400">
-          {{ t("iconItem.urlNoHttpStartWarn") }}
-        </span>
-      </div>
-    </NFormItem> -->
-
     <NFormItem path="openMethod">
       <template #label>
         <span class="font-bold">

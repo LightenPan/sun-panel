@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { NLayout, NLayoutContent, NLayoutSider, NSpace } from 'naive-ui'
+import { computed, ref, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
+import { NLayout, NLayoutContent, NLayoutSider } from 'naive-ui'
 import { getAppList } from '../common'
 import { EditItem } from '@/views/home/components'
 import { useAuthStore } from '@/store'
@@ -20,12 +21,12 @@ const emit = defineEmits<{
 
 const componentName = ref('UserInfo')
 const collapsed = ref(false)
-const screenWidth = ref(0)
 const isSmallScreen = ref(false)
+const contentRef = ref<HTMLElement | null>(null)
+const { width: contentWidth } = useElementSize(contentRef)
 const defaultTitle = t('appLauncher.title')
 const title = ref('')
-const height = ref('600px')
-const maxWidth = ref('1000px')
+const height = ref('100%')
 
 const editItemInfoShow = ref(false)
 const editItemInfo = ref<Panel.Info | null>({
@@ -56,21 +57,6 @@ function handleClickApp(item: SystemApp) {
     collapsed.value = true
 }
 
-function getScreenWidth() {
-  return window.innerWidth
-}
-
-function handleResize() {
-  screenWidth.value = getScreenWidth()
-  if (screenWidth.value < 640) {
-    collapsed.value = true
-    isSmallScreen.value = true
-  }
-  else {
-    collapsed.value = false
-    isSmallScreen.value = false
-  }
-}
 function handleClickAppAdd(app: SystemApp) {
   editItemInfo.value = {
     icon: {
@@ -105,13 +91,15 @@ watch(() => props.visible, (newValue) => {
   }
 }, { immediate: true })
 
-onMounted(() => {
-  window.addEventListener('resize', handleResize)
-  handleResize()
-})
+watch(contentWidth, (width) => {
+  if (width <= 0)
+    return
 
-onUnmounted(() => {
-  window.removeEventListener('resize', handleResize)
+  const nextSmallScreen = width < 600
+  if (nextSmallScreen !== isSmallScreen.value) {
+    isSmallScreen.value = nextSmallScreen
+    collapsed.value = nextSmallScreen
+  }
 })
 </script>
 
@@ -119,10 +107,11 @@ onUnmounted(() => {
   <div>
     <SModal
       v-model:show="show"
-      style="max-width: 1000px;border-radius: 1rem;"
-      :style="{ maxWidth }"
+      style="width: 1000px;height: 600px;max-width: 95vw;max-height: 90vh;border-radius: 1rem;"
+      content-style="min-height: 0;overflow: hidden;"
       size="small"
       move
+      resizable
     >
       <!-- <template #header-extra>
         <NButton size="small" @click="handleMaxMinButton">
@@ -143,63 +132,61 @@ onUnmounted(() => {
           </div>
         </div>
       </template>
-      <div class="w-full h-full app-starter-modal-content">
-        <NSpace vertical size="large" style="height: 100%;width: 100%;">
-          <NLayout has-sider style="border-radius:0.75rem;">
-            <NLayoutSider
-              v-model:collapsed="collapsed"
-              collapse-mode="width"
-              :collapsed-width="0"
-              :width="isSmallScreen ? '100%' : 240"
-              style="height: 100%;"
-              content-style="overflow: hidden"
-            >
-              <div class="w-full h-full dark:bg-[#2c2c32]">
+      <div ref="contentRef" class="w-full h-full min-h-0 app-starter-modal-content">
+        <NLayout has-sider style="width:100%;height:100%;border-radius:0.75rem;">
+          <NLayoutSider
+            v-model:collapsed="collapsed"
+            collapse-mode="width"
+            :collapsed-width="0"
+            :width="isSmallScreen ? '100%' : 240"
+            style="height: 100%;"
+            content-style="overflow: hidden"
+          >
+            <div class="w-full h-full dark:bg-[#2c2c32]">
+              <div
+                class="p-[5px] rounded-xl overflow-auto border dark:border-zinc-700 bg-slate-200 dark:bg-zinc-900 "
+                :style="{
+                  width: isSmallScreen ? '100%' : '220px',
+                  minWidth: '200px',
+                  height,
+                }"
+              >
                 <div
-                  class="p-[5px] rounded-xl overflow-auto border dark:border-zinc-700 bg-slate-200 dark:bg-zinc-900 "
-                  :style="{
-                    width: isSmallScreen ? '100%' : '220px',
-                    minWidth: '200px',
-                    height,
-                  }"
+                  v-for=" (item, index) in apps"
+                  :key="index"
+                  @click="handleClickApp(item)"
                 >
                   <div
-                    v-for=" (item, index) in apps"
-                    :key="index"
-                    @click="handleClickApp(item)"
+                    class="bg-white dark:bg-zinc-800 p-[10px] rounded-lg mb-[5px] font-bold cursor-pointer flex items-center hover:bg-slate-50 focus:bg-slate-50"
                   >
                     <div
-                      class="bg-white dark:bg-zinc-800 p-[10px] rounded-lg mb-[5px] font-bold cursor-pointer flex items-center hover:bg-slate-50 focus:bg-slate-50"
+                      class="flex items-center justify-center"
+                      :style="{ color: componentName === item.componentName ? 'var(--n-color-target)' : '' }"
                     >
-                      <div
-                        class="flex items-center justify-center"
-                        :style="{ color: componentName === item.componentName ? 'var(--n-color-target)' : '' }"
-                      >
-                        <div class="text-lg">
-                          <SvgIcon :icon="item.icon" />
-                        </div>
-                        <span class="ml-2">{{ item.name }}</span>
+                      <div class="text-lg">
+                        <SvgIcon :icon="item.icon" />
                       </div>
-                      <!-- 更多按钮 -->
-                      <div
-                        v-if="componentName === item.componentName"
-                        class="ml-auto flex hover:text-[var(--n-color-target)]"
-                        @click="handleClickAppAdd(item)"
-                      >
-                        <SvgIcon icon="fluent--square-add-16-regular" style="width: 16px;height: 16px;" />
-                      </div>
+                      <span class="ml-2">{{ item.name }}</span>
+                    </div>
+                    <!-- 更多按钮 -->
+                    <div
+                      v-if="componentName === item.componentName"
+                      class="ml-auto flex hover:text-[var(--n-color-target)]"
+                      @click="handleClickAppAdd(item)"
+                    >
+                      <SvgIcon icon="fluent--square-add-16-regular" style="width: 16px;height: 16px;" />
                     </div>
                   </div>
                 </div>
               </div>
-            </NLayoutSider>
-            <NLayoutContent :content-style="{ height }">
-              <div class="rounded-2xl overflow-auto transition-all duration-500 min-w-[300px] h-full border dark:border-zinc-700 bg-slate-200 dark:bg-zinc-900 " :class="(isSmallScreen && !collapsed) ? 'opacity-0' : 'opacity-100'">
-                <AppLoader :component-name="componentName" class="h-full" />
-              </div>
-            </NLayoutContent>
-          </NLayout>
-        </NSpace>
+            </div>
+          </NLayoutSider>
+          <NLayoutContent :content-style="{ height }">
+            <div class="rounded-2xl overflow-auto transition-all duration-500 h-full border dark:border-zinc-700 bg-slate-200 dark:bg-zinc-900 " :class="(isSmallScreen && !collapsed) ? 'opacity-0' : 'opacity-100'">
+              <AppLoader :component-name="componentName" class="h-full" />
+            </div>
+          </NLayoutContent>
+        </NLayout>
       </div>
     </SModal>
 

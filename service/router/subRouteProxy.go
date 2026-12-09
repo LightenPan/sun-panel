@@ -2,6 +2,7 @@ package router
 
 import (
 	"bytes"
+	"crypto/tls"
 	"io"
 	"net"
 	"net/http"
@@ -72,6 +73,7 @@ func subRouteProxyHandler(c *gin.Context) {
 func newSubRouteProxy(route *biz.SubRouteInfo, target *url.URL, slug string, rest string) *httputil.ReverseProxy {
 	prefix := subRouteProxyPrefix + "/" + slug
 	proxy := httputil.NewSingleHostReverseProxy(target)
+	proxy.Transport = newSubRouteTransport(target)
 	defaultDirector := proxy.Director
 
 	// 支持 SSE / 流式响应
@@ -101,6 +103,7 @@ func newSubRouteProxy(route *biz.SubRouteInfo, target *url.URL, slug string, res
 			req.URL.Path = joinSubRoutePath(target.Path, prefix+rest)
 		}
 		req.URL.RawPath = ""
+		mergeSubRouteQuery(req, target)
 
 		// 转发 Host 与代理相关请求头
 		req.Host = target.Host
@@ -134,6 +137,43 @@ func newSubRouteProxy(route *biz.SubRouteInfo, target *url.URL, slug string, res
 	}
 
 	return proxy
+}
+
+// 将 target 自带的 query（例如 token）合并到转发请求。
+// 请求自身的 query 优先，便于调用方临时覆盖。
+func mergeSubRouteQuery(req *http.Request, target *url.URL) {
+	targetQuery := target.Query()
+	if len(targetQuery) == 0 {
+		return
+	}
+	merged := url.Values{}
+	for key, values := range targetQuery {
+		merged[key] = append([]string(nil), values...)
+	}
+	for key, values := range req.URL.Query() {
+		merged[key] = append([]string(nil), values...)
+	}
+	req.URL.RawQuery = merged.Encode()
+}
+
+// 本机 HTTPS 服务常用自签名证书；仅对 loopback 目标跳过证书校验，
+// 远端目标仍使用默认的严格校验。
+func newSubRouteTransport(target *url.URL) http.RoundTripper {
+	if target.Scheme != "https" || !isLoopbackHost(target.Hostname()) {
+		return nil
+	}
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil
+	}
+	transport := base.Clone()
+	if transport.TLSClientConfig == nil {
+		transport.TLSClientConfig = &tls.Config{}
+	} else {
+		transport.TLSClientConfig = transport.TLSClientConfig.Clone()
+	}
+	transport.TLSClientConfig.InsecureSkipVerify = true
+	return transport
 }
 
 func isLoopbackHost(host string) bool {

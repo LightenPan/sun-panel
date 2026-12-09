@@ -4,13 +4,11 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { DropdownOption } from 'naive-ui'
 import { NDropdown, NEllipsis, NFlex, NSpin, useMessage } from 'naive-ui'
 import { useDockerCardStore } from './dockerCard/store'
-import { getItemUrl } from './common'
 import type { PanelPanelConfigStyleEnum } from '@/enums'
 import { IframeLayer, ItemCard, ItemIcon, STip } from '@/components/common'
 import { t } from '@/locales'
-import { PanelStateNetworkModeEnum } from '@/enums'
 import { DockerContainerInfoState } from '@/enums/docker'
-import { useAuthStore, usePanelState } from '@/store'
+import { useAuthStore } from '@/store'
 import {
   execSwitchAction as execSwitchActionApi,
   getContainerIDByName as getContainerIDByNameApi,
@@ -39,7 +37,6 @@ const emit = defineEmits<{
   (e: 'edit'): void
 }>()
 
-const panelState = usePanelState()
 const authStore = useAuthStore()
 const domainLinks = useDomainLinks()
 // let intervalId: any
@@ -123,14 +120,13 @@ const textColor = computed(() => {
 })
 
 // 点击项目
-async function handleItemClick() {
+function handleItemClick() {
   if (props.sortStatus) {
     emit('edit')
     return
   }
 
-  const jumpUrl = await getItemUrl(props.itemInfo, panelState.panelConfig.netModeChangeAutoMaxPingMs)
-
+  const jumpUrl = itemCardInfo.value.url
   if (jumpUrl === '') {
     return
   }
@@ -180,31 +176,19 @@ function handleContextMenu(e: MouseEvent) {
   })
 }
 
-async function handleMousedowClick(event: MouseEvent) {
+function handleMousedowClick(event: MouseEvent) {
   // 鼠标中间键点击
   if (event.button === 1 && !props.sortStatus) {
     event.preventDefault()
-    window.open(await getItemUrl(props.itemInfo, panelState.panelConfig.netModeChangeAutoMaxPingMs))
+    window.open(props.itemInfo.url)
   }
 }
 
 function handleRightMenuSelect(key: string | number) {
   dropdownShow.value = false
-  // console.log(currentRightSelectItem, key)
-  let jumpUrl = panelState.networkMode === PanelStateNetworkModeEnum.lan ? itemCardInfo.value?.lanUrl : itemCardInfo.value?.url
-  if (itemCardInfo.value?.lanUrl === '')
-    jumpUrl = itemCardInfo.value.url
   switch (key) {
     case 'newWindows':
-      window.open(jumpUrl)
-      break
-    case 'openWanUrl':
-      if (itemCardInfo.value)
-        openPage(itemCardInfo.value?.openMethod, itemCardInfo.value?.url, itemCardInfo.value?.title)
-      break
-    case 'openLanUrl':
-      if (itemCardInfo.value && itemCardInfo.value.lanUrl)
-        openPage(itemCardInfo.value?.openMethod, itemCardInfo.value.lanUrl, itemCardInfo.value?.title)
+      window.open(itemCardInfo.value.url)
       break
 
     case 'startContainer':
@@ -233,20 +217,6 @@ function getDropdownMenuOptions() {
     },
 
   ]
-
-  if (itemCardInfo.value?.lanUrl && panelState.networkMode === PanelStateNetworkModeEnum.wan) {
-    dropdownMenuOptions.push({
-      label: t('panelHome.openLanUrl'),
-      key: 'openLanUrl',
-    })
-  }
-
-  if (itemCardInfo.value?.lanUrl && panelState.networkMode === PanelStateNetworkModeEnum.lan) {
-    dropdownMenuOptions.push({
-      label: t('panelHome.openWanUrl'),
-      key: 'openWanUrl',
-    })
-  }
 
   if (authStore.visitMode === VisitMode.VISIT_MODE_LOGIN) {
     dropdownMenuOptions.push(

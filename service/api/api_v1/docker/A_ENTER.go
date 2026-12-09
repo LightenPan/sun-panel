@@ -3,6 +3,10 @@ package docker
 type ApiDockerGroup struct {
 	Container Container
 	Market    Market
-	// UserConfig UserConfig
-	// UsersApi   UsersApi
+	Image     Image
+	Network   Network
+	Volume    Volume
+	System    System
+	Compose   Compose
+	Events    Events
 }

@@ -12,4 +12,5 @@ var (
 	File          = FileType{}
 	SubRoute      = SubRouteType{}
 	DockerMarket  = DockerMarketType{}
+	DockerManage  = DockerManageType{}
 )

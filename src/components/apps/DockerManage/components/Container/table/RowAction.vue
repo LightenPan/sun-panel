@@ -1,81 +1,123 @@
 <script setup lang="ts">
-import { NSwitch, useMessage } from 'naive-ui'
 import { computed, ref } from 'vue'
-import { useDockerStore } from '../../../store/docker'
+import type { DropdownOption } from 'naive-ui'
+import { NButton, NDropdown, NSwitch } from 'naive-ui'
 import { DockerContainerInfoState } from '@/enums/docker'
-import { execSwitchAction } from '@/api/docker/container'
-import { apiRespErrMsg } from '@/utils/cmn/apiMessage'
+import { SvgIcon } from '@/components/common'
 import { t } from '@/locales'
 
 const props = defineProps<{
   value: Docker.Container.Info
+  loading?: boolean
 }>()
 
-const dockerState = useDockerStore()
-const data = ref(props.value)
-const ms = useMessage()
-const switchLoading = ref(false)
+const emit = defineEmits<{
+  (e: 'action', action: Docker.Container.Action): void
+  (e: 'detail' | 'logs' | 'terminal' | 'files' | 'recreate' | 'delete' | 'add'): void
+}>()
 
-const switchShow = computed(() => {
-  switch (data.value.state) {
-    case DockerContainerInfoState.created:
-    case DockerContainerInfoState.running:
-    case DockerContainerInfoState.paused:
-    case DockerContainerInfoState.dead:
-    case DockerContainerInfoState.exited:
-      return true
+const dropdownShow = ref(false)
 
-    case DockerContainerInfoState.restarting:
-    case DockerContainerInfoState.removing:
-      return true
-
-    default:
-      return false
-  }
+const canStart = computed(() => {
+  return [
+    DockerContainerInfoState.created,
+    DockerContainerInfoState.exited,
+    DockerContainerInfoState.dead,
+  ].includes(props.value.state as DockerContainerInfoState)
 })
+
+const canStop = computed(() => props.value.state === DockerContainerInfoState.running)
+const canRestart = computed(() => props.value.state === DockerContainerInfoState.running)
+const canPause = computed(() => props.value.state === DockerContainerInfoState.running)
+const canUnpause = computed(() => props.value.state === DockerContainerInfoState.paused)
+const switchEnabled = computed(() => canStart.value || canStop.value)
 
 const switchValue = computed({
-  get() {
-    if (props.value.state === DockerContainerInfoState.running)
-      return true
-    return false
-  },
-  set() {
-    // 更新状态
-    switchLoading.value = true
-    const acticonStatus = !switchValue.value
-    execSwitchAction({ id: data.value.id, action: acticonStatus }).then(({ code, msg }) => {
-      if (code !== 0)
-        ms.warning(msg)
-      else
-        data.value.state = acticonStatus ? DockerContainerInfoState.running : DockerContainerInfoState.exited
-
-      switchLoading.value = false
-      dockerState.refreshContainerList()
-    }).catch((res) => {
-      switchLoading.value = false
-      if (res.code === -1) {
-        ms.error(`${t('common.failed')}:${res.msg}`, {
-          duration: 5000,
-          closable: true,
-          keepAliveOnHover: true,
-        })
-        return
-      }
-
-      apiRespErrMsg(res)
-    })
+  get: () => props.value.state === DockerContainerInfoState.running,
+  set: (value: boolean) => {
+    emit('action', value ? 'start' : 'stop')
   },
 })
+
+const options = computed<DropdownOption[]>(() => {
+  const list: DropdownOption[] = [
+    { label: t('apps.dockerManage.detail'), key: 'detail' },
+    { label: t('apps.dockerManage.logs'), key: 'logs' },
+    {
+      label: t('apps.dockerManage.terminal'),
+      key: 'terminal',
+      disabled: props.value.state !== DockerContainerInfoState.running,
+    },
+    { label: t('apps.dockerManage.files'), key: 'files' },
+    { type: 'divider', key: 'divider-primary' },
+  ]
+
+  if (canStart.value)
+    list.push({ label: t('apps.dockerManage.start'), key: 'start' })
+  if (canStop.value)
+    list.push({ label: t('apps.dockerManage.stop'), key: 'stop' })
+  if (canRestart.value)
+    list.push({ label: t('apps.dockerManage.restart'), key: 'restart' })
+  if (canPause.value)
+    list.push({ label: t('apps.dockerManage.pause'), key: 'pause' })
+  if (canUnpause.value)
+    list.push({ label: t('apps.dockerManage.unpause'), key: 'unpause' })
+
+  list.push(
+    { type: 'divider', key: 'divider-secondary' },
+    { label: t('apps.dockerManage.recreate'), key: 'recreate' },
+    { label: t('common.addCardToGroup'), key: 'add' },
+    { type: 'divider', key: 'divider-danger' },
+    { label: t('common.delete'), key: 'delete' },
+  )
+  return list
+})
+
+function handleSelect(key: string | number) {
+  dropdownShow.value = false
+  if (['start', 'stop', 'restart', 'pause', 'unpause'].includes(String(key))) {
+    emit('action', String(key) as Docker.Container.Action)
+    return
+  }
+  if (key === 'detail' || key === 'logs' || key === 'terminal' || key === 'files' || key === 'recreate' || key === 'delete' || key === 'add')
+    emit(key)
+}
 </script>
 
 <template>
-  <div class="w-full">
-    <div v-if="switchShow">
-      <NSwitch v-model:value="switchValue" :loading="switchLoading" />
-    </div>
-    <div v-else>
-      <NSwitch v-model:value="switchValue" :loading="switchLoading" disabled />
-    </div>
+  <div class="flex items-center justify-center gap-1">
+    <NSwitch
+      v-if="switchEnabled"
+      v-model:value="switchValue"
+      size="small"
+      :loading="loading"
+    />
+    <NDropdown
+      v-model:show="dropdownShow"
+      trigger="click"
+      :options="options"
+      placement="bottom-end"
+      @select="handleSelect"
+    >
+      <NButton
+        text
+        size="small"
+        class="row-action-more"
+        :disabled="loading"
+        :title="t('iconItem.moreOptions')"
+      >
+        <SvgIcon icon="mingcute-more-1-fill" class="text-lg" />
+      </NButton>
+    </NDropdown>
   </div>
 </template>
+
+<style scoped>
+.row-action-more {
+  color: var(--n-text-color-3);
+}
+
+.row-action-more:hover {
+  color: var(--n-color-target);
+}
+</style>

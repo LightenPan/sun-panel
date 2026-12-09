@@ -20,45 +20,12 @@ type Container struct {
 }
 
 func (a *Container) GetList(c *gin.Context) {
-	// req := commonApiStructs.RequestPage{}
-	// if err := c.ShouldBindBodyWith(&req, binding.JSON); err != nil {
-	// 	apiReturn.ErrorParamFomat(c, err.Error())
-	// 	return
-	// }
-
-	var (
-		client docker.Client
-		err    error
-	)
-	client, err = docker.NewClient()
+	list, err := biz.DockerManage.ListContainers()
 	if err != nil {
-		apiReturn.ErrorDockerClientFail(c, err.Error())
-		return
-	}
-	defer client.Close()
-
-	if list, err := client.ListAllContainers(); err != nil {
 		apiReturn.ErrorDocker(c, err.Error())
 		return
-	} else {
-		resp := []dockerApiStructs.ContainerInfoResp{}
-		for _, v := range list {
-			resp = append(resp, dockerApiStructs.ContainerInfoResp{
-				ContainerInfo: dockerApiStructs.ContainerInfo{
-					ID:          v.ID,
-					Name:        v.Names[0][1:],
-					Image:       v.Image,
-					Command:     v.Command,
-					NetworkMode: v.HostConfig.NetworkMode,
-					State:       v.State,
-					Status:      v.Status,
-					CreateTime:  time.Unix(v.Created, 0).Format(cmn.TimeFormatMode1),
-					Ports:       a.respPorts(v.Ports),
-				},
-			})
-		}
-		apiReturn.SuccessListData(c, resp, 0)
 	}
+	apiReturn.SuccessListData(c, list, int64(len(list)))
 }
 
 func (a *Container) respPorts(ports []types.Port) []dockerApiStructs.ContainerPort {
@@ -75,13 +42,6 @@ func (a *Container) respPorts(ports []types.Port) []dockerApiStructs.ContainerPo
 }
 
 func (a *Container) ExecSwitchActionByContainerID(c *gin.Context) {
-
-	if biz.ProAuth.ProIsExpired() {
-		// 没有PRO授权
-		apiReturn.ErrorByCode(c, apiReturn.ErrCodeNoPROAuthorization)
-		return
-	}
-
 	req := dockerApiStructs.ExecSwitchActionByContainerIDReq{}
 
 	if err := c.ShouldBindBodyWith(&req, binding.JSON); err != nil {

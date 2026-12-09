@@ -50,7 +50,7 @@ var (
 	ErrSubRouteNameInvalid      = errors.New("sub-route name is required and cannot exceed 50 characters")
 	ErrSubRoutePathInvalid      = errors.New("sub-route path is invalid, it must be 1-32 characters and match ^[a-z0-9][a-z0-9_-]*$")
 	ErrSubRoutePathExisted      = errors.New("sub-route path already exists")
-	ErrSubRouteTargetInvalid    = errors.New("sub-route target must be an absolute http/https URL without query or fragment")
+	ErrSubRouteTargetInvalid    = errors.New("sub-route target must be an absolute http/https URL without fragment")
 	ErrSubRouteModeInvalid      = errors.New("sub-route mode must be path or subdomain")
 	ErrSubRouteHostInvalid      = errors.New("sub-route host is invalid")
 	ErrSubRouteHostExisted      = errors.New("sub-route host already exists")
@@ -249,16 +249,18 @@ func validateSubdomainHost(host string) error {
 
 // 校验并规范化子路由目标地址
 func normalizeSubRouteTarget(target string) (string, error) {
-	target = strings.TrimRight(strings.TrimSpace(target), "/")
-
-	u, err := url.Parse(target)
+	u, err := url.Parse(strings.TrimSpace(target))
 	if err != nil {
 		return "", ErrSubRouteTargetInvalid
 	}
 
-	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Fragment != "" || u.ForceQuery {
 		return "", ErrSubRouteTargetInvalid
 	}
 
-	return target, nil
+	// 只去掉路径末尾的斜杠，保留 query（例如带 token 的完整地址）。
+	if u.Path != "/" {
+		u.Path = strings.TrimRight(u.Path, "/")
+	}
+	return u.String(), nil
 }

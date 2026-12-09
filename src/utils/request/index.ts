@@ -1,6 +1,7 @@
 import type { AxiosProgressEvent, AxiosResponse, GenericAbortSignal } from 'axios'
 import request from './axios'
 import { useAppStore, useAuthStore } from '@/store'
+import { apiRespErrMsg } from '@/utils/cmn/apiMessage'
 
 // const loginMessageShow = false
 export interface HttpOption {
@@ -30,6 +31,9 @@ function http<T = any>(
   const successHandler = (res: AxiosResponse<Response<T>>) => {
     if (res.data.code === 0)
       return res.data
+
+    if (res.data.code === 1000 || res.data.code === 1001)
+      apiRespErrMsg(res.data)
 
     return Promise.reject(res.data)
   }

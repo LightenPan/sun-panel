@@ -72,9 +72,15 @@ export function buildGenericSubFilters(prefix: string, target: string, includeJs
   }
 
   if (target) {
-    const origin = target.replace(/\/+$/, '')
-    if (origin)
-      add(`${origin}/`, normalizedPrefix)
+    try {
+      const targetURL = new URL(target)
+      const origin = `${targetURL.protocol}//${targetURL.host}${targetURL.pathname.replace(/\/+$/, '')}`
+      if (origin)
+        add(`${origin}/`, normalizedPrefix)
+    }
+    catch {
+      // target 已由表单校验，忽略解析失败
+    }
   }
 
   // 目标应用可能把自身 base path 写死在 HTML/JS 中（例如

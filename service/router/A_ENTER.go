@@ -98,6 +98,22 @@ func InitRouter(router *gin.Engine) *gin.Engine {
 
 		// 后端无法匹配的路由，将其重定向到前端
 		router.NoRoute(func(c *gin.Context) {
+			// 静态资源和缺失的自定义文件不能回退到 index.html，
+			// 否则浏览器会把 HTML 当成 JS/CSS 执行。
+			requestPath := c.Request.URL.Path
+			if isStaticRequestPath(requestPath) {
+				if requestPath == "/custom/index.js" {
+					c.Data(200, "application/javascript; charset=utf-8", []byte{})
+					return
+				}
+				if requestPath == "/custom/index.css" {
+					c.Data(200, "text/css; charset=utf-8", []byte{})
+					return
+				}
+				c.Data(404, "text/plain; charset=utf-8", []byte("not found"))
+				return
+			}
+
 			// 兼容前端history模式，后端路由匹配不到将其重定向到前端index.html
 			// c.File(webPath + "/index.html")
 
@@ -147,6 +163,24 @@ func InitRouter(router *gin.Engine) *gin.Engine {
 	}
 
 	return router
+}
+
+func isStaticRequestPath(path string) bool {
+	prefixes := []string{
+		"/api/",
+		"/assets/",
+		"/custom/",
+		"/uploads/",
+		"/static/",
+		"/openapi/",
+		"/app/",
+	}
+	for _, prefix := range prefixes {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+	return filepath.Ext(path) != ""
 }
 
 // 动态绑定web目录的路由
