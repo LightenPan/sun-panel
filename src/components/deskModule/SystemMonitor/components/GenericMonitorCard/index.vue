@@ -47,8 +47,7 @@ const propClass = ref(props.class)
         </div>
 
         <div
-          class=" w-full text-white flex items-center"
-          :style=" { maxWidth: 'calc(100% - 80px)' }"
+          class="text-white flex items-center flex-1 min-w-0 pr-2"
         >
           <slot name="info" />
         </div>

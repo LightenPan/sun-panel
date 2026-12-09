@@ -654,6 +654,10 @@ html {
 
 }
 
+.icon-info-box > *, .icon-small-box > * {
+  min-width: 0;
+}
+
 .icon-small-box {
   width: 100%;
   display: grid;

@@ -78,15 +78,15 @@ onMounted(() => {
 
         <!-- 文字 -->
         <!-- 如果为纯白色，将自动根据背景的明暗计算字体的黑白色 -->
-        <div class="text-white flex items-center" :style="{ color: (!iconTextColor || iconTextColor === '#ffffff') ? textColor : iconTextColor, maxWidth: 'calc(100% - 80px)' }">
-          <div class="app-icon-info-text-box w-full">
+        <div class="text-white flex items-center flex-1 min-w-0 pr-2" :style="{ color: (!iconTextColor || iconTextColor === '#ffffff') ? textColor : iconTextColor }">
+          <div class="app-icon-info-text-box w-full min-w-0">
             <div class="app-icon-info-text-box-title font-semibold w-full">
               <NEllipsis>
                 {{ itemInfo?.title }}
               </NEllipsis>
             </div>
             <div v-if="!iconTextInfoHideDescription" class="app-icon-info-text-box-description">
-              <NEllipsis :line-clamp="2" class="text-xs">
+              <NEllipsis :line-clamp="2" class="text-xs break-words">
                 {{ itemInfo?.description }}
               </NEllipsis>
             </div>
